@@ -1,110 +1,99 @@
 
-import "./App.css"
-import { useState } from "react"
-import { auth, db } from './firebase'
-import { createUserWithEmailAndPassword } from "firebase/auth"
-import { doc, setDoc, Timestamp } from 'firebase/firestore'
+// React를 import합니다
+import React from 'react'
+// React Router의 필요한 컴포넌트들을 import합니다
+// BrowserRouter: HTML5 History API를 사용하는 라우터
+// Routes: 여러 Route들을 그룹화하는 컨테이너
+// Route: 특정 경로와 컴포넌트를 연결하는 컴포넌트
+// Navigate: 프로그래밍적으로 다른 페이지로 리다이렉트하는 컴포넌트
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+// 인증 관련 상태와 함수를 제공하는 AuthProvider를 import합니다
+import { AuthProvider } from './contexts/AuthContext'
+// 인증이 필요한 페이지를 보호하는 ProtectedRoute 컴포넌트를 import합니다
+import ProtectedRoute from './components/ProtectedRoute'
+// 각 페이지 컴포넌트들을 import합니다
+import LoginPage from './pages/LoginPage'           // 로그인 페이지
+import SignupPage from './pages/SignupPage'         // 회원가입 페이지
+import BoardListPage from './pages/BoardListPage'   // 게시판 목록 페이지
+import BoardWritePage from './pages/BoardWritePage' // 게시글 작성 페이지
+import BoardDetailPage from './pages/BoardDetailPage' // 게시글 상세 페이지
+// 앱의 전역 스타일을 import합니다
+import './App.css'
 
-
+/**
+ * App 컴포넌트 - 애플리케이션의 최상위 컴포넌트
+ * 
+ * 이 컴포넌트는 애플리케이션의 전체 구조를 정의합니다:
+ * 1. AuthProvider로 인증 상태를 전역적으로 관리
+ * 2. Router로 페이지 라우팅을 설정
+ * 3. 각 경로별로 적절한 컴포넌트를 렌더링
+ * 4. 인증이 필요한 페이지는 ProtectedRoute로 보호
+ */
 export default function App() {
-  const [formData, setFormData ] = useState({
-    email: '',
-    password: '',
-    confirmPassword: '',
-    nickname: ''
-  })
-
-  const [message, setMessage] = useState("")
-
-  const handleChange = (e) => {
-
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    })
-    console.log(formData)
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault() // 새로고침 방지
-
-    const { email, password, confirmPassword, nickname } = formData
-
-
-    try {
-
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password
-      )
-
-      const user = userCredential.user
-      alert(user)
-
-
-      await setDoc(doc(db, 'users', user.uid), {
-        email: user.email,
-        nickname,
-        createdAt: Timestamp.now()
-      })
-
-      alert('가입이 완료되었습니다')
-      setMessage('회원간 성공, Firestore에 저장되었습니다.')
-      setFormData({email: '', password: '', confirmPassword: '', nickname: ''})
-    } catch (error) {
-      alert('회원가입 오류:', error)
-      setMessage('회원가입 실패:' + error.message)
-    }
-
-
-
-
-  }
-
   return (
-    <div className="app-container">
-      <form className="signup-form" onSubmit={handleSubmit}>
-        <h2>회원가입</h2>
-
-
-        <input
-          type="email"  
-          name="email"
-          placeholder="이메일을 입력하세요"
-          value={formData.email}
-          onChange={handleChange}
-        />
-
-        <input 
-          type="password"
-          name="password"
-          placeholder="비밀번호를 입력하세요"
-          value={formData.password}
-          onChange={handleChange}
-        />
-        <input 
-          type="password"
-          name="confirmPassword"
-          placeholder="비밀번호 확인"
-          value={formData.confirmPassword}
-          onChange={handleChange}
-        />
-        <input 
-          type="text"
-          name="nickname"
-          placeholder="닉네임"
-          value={formData.nickname}
-          onChange={handleChange}
-        />
-        
-        <button type="submit">가입하기</button>
-        
-        {message && <p className="message">{message}</p>}
-
-      </form>
-
-      
-    </div>
+    // AuthProvider로 전체 앱을 감싸서 인증 상태를 전역적으로 공유
+    <AuthProvider>
+      {/* BrowserRouter로 클라이언트 사이드 라우팅을 활성화 */}
+      <Router>
+        {/* 앱의 전체 컨테이너 */}
+        <div className="app">
+          {/* Routes 컴포넌트로 여러 Route들을 그룹화 */}
+          <Routes>
+            {/* 
+              루트 경로("/")에 접근하면 자동으로 로그인 페이지로 리다이렉트
+              replace 속성을 사용하여 브라우저 히스토리에 루트 경로를 남기지 않음
+            */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            
+            {/* 로그인 페이지 - 인증이 필요하지 않음 */}
+            <Route path="/login" element={<LoginPage />} />
+            
+            {/* 회원가입 페이지 - 인증이 필요하지 않음 */}
+            <Route path="/signup" element={<SignupPage />} />
+            
+            <Route path="/board" element={<BoardListPage />} />
+            {/* 
+              게시판 목록 페이지 - 인증이 필요함
+              ProtectedRoute로 감싸서 로그인하지 않은 사용자는 로그인 페이지로 리다이렉트
+            */}
+            <Route 
+              path="/board" 
+              element={
+                <ProtectedRoute>
+                  <BoardListPage />
+                </ProtectedRoute>
+              }
+            />
+            
+            {/* 
+              게시글 작성 페이지 - 인증이 필요함
+              ProtectedRoute로 감싸서 로그인하지 않은 사용자는 로그인 페이지로 리다이렉트
+            */}
+            <Route 
+              path="/board/write" 
+              element={
+                <ProtectedRoute>
+                  <BoardWritePage />
+                </ProtectedRoute>
+              } 
+            />
+            
+            {/* 
+              게시글 상세 페이지 - 인증이 필요함
+              :id는 동적 라우트 파라미터로, 게시글의 ID를 받아서 해당 게시글을 표시
+              ProtectedRoute로 감싸서 로그인하지 않은 사용자는 로그인 페이지로 리다이렉트
+            */}
+            <Route 
+              path="/board/:id" 
+              element={
+                <ProtectedRoute>
+                  <BoardDetailPage />
+                </ProtectedRoute>
+              } 
+            />
+          </Routes>
+        </div>
+      </Router>
+    </AuthProvider>
   )
 }
